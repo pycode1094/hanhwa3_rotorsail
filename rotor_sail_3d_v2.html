@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hanwha Ocean Rotor Sail - 3D Visualization</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-card: rgba(17, 24, 39, 0.85);
+    --accent-orange: #ff6b2b;
+    --accent-cyan: #06b6d4;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-dim: #475569;
+    --border: rgba(255, 255, 255, 0.06);
+    --glow-orange: rgba(255, 107, 43, 0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  #canvas-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  .overlay {
+    position: fixed;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .header {
+    top: 0; left: 0; right: 0;
+    padding: 24px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    background: linear-gradient(to bottom, rgba(10,14,26,0.95) 0%, transparent 100%);
+  }
+
+  .header-left h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .header-left h1 span { color: var(--accent-orange); }
+
+  .header-left p {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    font-weight: 300;
+  }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    background: rgba(6, 182, 212, 0.1);
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent-cyan);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent-cyan);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; box-shadow: 0 0 4px var(--accent-cyan); }
+    50% { opacity: 0.4; }
+  }
+
+  .control-panel {
+    bottom: 32px;
+    right: 32px;
+    width: 340px;
+    pointer-events: all;
+  }
+
+  .panel-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  .slider-group { margin-bottom: 20px; }
+
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+
+  .slider-label span:first-child {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .slider-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent-orange);
+  }
+
+  /* Custom range with wind zone coloring */
+  .slider-track-wrapper {
+    position: relative;
+    height: 24px;
+    display: flex;
+    align-items: center;
+  }
+
+  .slider-zones {
+    position: absolute;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex;
+    pointer-events: none;
+  }
+
+  .zone { height: 100%; }
+  .zone-low { width: 30%; background: #1e3a5f; }
+  .zone-mid { width: 40%; background: linear-gradient(90deg, #1e3a5f, #ff6b2b 30%, #ff6b2b 70%, #1e3a5f); }
+  .zone-high { width: 30%; background: #1e3a5f; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: transparent;
+    outline: none;
+    cursor: pointer;
+    position: relative;
+    z-index: 2;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent-orange);
+    box-shadow: 0 0 12px var(--glow-orange), 0 2px 8px rgba(0,0,0,0.4);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  .zone-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 9px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .zone-labels span.active-zone {
+    color: var(--accent-orange);
+    font-weight: 600;
+  }
+
+  /* Wind state indicator */
+  .wind-state {
+    text-align: center;
+    padding: 10px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.4s;
+  }
+
+  .wind-state.low {
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    color: #60a5fa;
+  }
+
+  .wind-state.mid {
+    background: rgba(255, 107, 43, 0.15);
+    border: 1px solid rgba(255, 107, 43, 0.3);
+    color: var(--accent-orange);
+  }
+
+  .wind-state.high {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: #f87171;
+  }
+
+  .extension-bar-container {
+    margin-bottom: 16px;
+  }
+
+  .extension-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+
+  .extension-bar-label span:first-child { color: var(--text-secondary); }
+  .extension-bar-label span:last-child {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent-orange);
+    font-weight: 600;
+  }
+
+  .extension-bar-bg {
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    background: #1e293b;
+    overflow: hidden;
+  }
+
+  .extension-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent-orange), #ff8f5a);
+    transition: width 0.3s;
+    box-shadow: 0 0 8px var(--glow-orange);
+  }
+
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .telemetry-item {
+    background: rgba(255,255,255,0.02);
+    border-radius: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+  }
+
+  .telemetry-item .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .telemetry-item .value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .telemetry-item .unit {
+    font-size: 10px;
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  /* Serial monitor */
+  .serial-monitor {
+    bottom: 32px;
+    left: 32px;
+    width: 300px;
+    pointer-events: all;
+  }
+
+  .serial-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+
+  .serial-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .serial-header .panel-title { margin-bottom: 0; }
+
+  .serial-body {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-cyan);
+    line-height: 1.7;
+    max-height: 150px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-dim) transparent;
+  }
+
+  .serial-body::-webkit-scrollbar { width: 4px; }
+  .serial-body::-webkit-scrollbar-track { background: transparent; }
+  .serial-body::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 2px; }
+
+  .serial-line {
+    opacity: 0;
+    animation: fadeInLine 0.3s forwards;
+  }
+
+  .serial-line .timestamp {
+    color: var(--text-dim);
+    margin-right: 6px;
+  }
+
+  @keyframes fadeInLine {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .connection-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .toggle-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .toggle-switch {
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    background: #1e293b;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.3s;
+    border: 1px solid var(--border);
+  }
+
+  .toggle-switch.active {
+    background: rgba(255, 107, 43, 0.3);
+    border-color: var(--accent-orange);
+  }
+
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    top: 2px; left: 2px;
+    transition: all 0.3s;
+  }
+
+  .toggle-switch.active::after {
+    left: 20px;
+    background: var(--accent-orange);
+    box-shadow: 0 0 8px var(--glow-orange);
+  }
+
+  .mode-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-orange);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .mode-label.visible { opacity: 1; }
+
+  /* Diagram overlay - top right */
+  .diagram-overlay {
+    top: 90px;
+    right: 32px;
+    width: 200px;
+    pointer-events: none;
+  }
+
+  .diagram-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .diagram-card .panel-title { margin-bottom: 12px; }
+
+  .diagram-visual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .diagram-part {
+    border-radius: 4px;
+    text-align: center;
+    font-size: 9px;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.4s;
+  }
+
+  .diagram-topdisk {
+    width: 80px;
+    height: 8px;
+    background: #667788;
+    color: transparent;
+  }
+
+  .diagram-outer {
+    width: 50px;
+    height: 50px;
+    background: #dde0e5;
+    color: #445;
+    border: 2px solid var(--accent-orange);
+    position: relative;
+  }
+
+  .diagram-outer.retracted {
+    border-color: #556;
+    height: 30px;
+  }
+
+  .diagram-inner {
+    width: 44px;
+    height: 60px;
+    background: #c8ccd4;
+    color: #445;
+  }
+
+  .diagram-base {
+    width: 60px;
+    height: 12px;
+    background: #445566;
+    color: #99a;
+    border-radius: 2px;
+  }
+
+  .diagram-arrow {
+    font-size: 14px;
+    color: var(--accent-orange);
+    transition: opacity 0.3s;
+    height: 16px;
+    line-height: 16px;
+  }
+
+  @media (max-width: 768px) {
+    .control-panel { right: 12px; bottom: 12px; width: 280px; }
+    .serial-monitor { display: none; }
+    .diagram-overlay { display: none; }
+    .header { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<!-- Header -->
+<div class="overlay header">
+  <div class="header-left">
+    <h1><span>Hanwha Ocean</span> Rotor Sail</h1>
+    <p>친환경 추진 보조 장치 · Telescopic 3D Digital Twin</p>
+  </div>
+  <div style="display:flex;gap:16px;align-items:center;">
+    <div class="status-badge">
+      <div class="status-dot"></div>
+      <span id="conn-status">SIMULATION MODE</span>
+    </div>
+  </div>
+</div>
+
+<!-- Diagram -->
+<div class="overlay diagram-overlay">
+  <div class="diagram-card">
+    <div class="panel-title">Structure</div>
+    <div class="diagram-visual">
+      <div class="diagram-part diagram-topdisk">━</div>
+      <div class="diagram-arrow" id="diag-arrow">▲</div>
+      <div class="diagram-part diagram-outer" id="diag-outer">외부</div>
+      <div class="diagram-part diagram-inner">내부 (고정)</div>
+      <div class="diagram-part diagram-base">베이스</div>
+    </div>
+    <div style="margin-top:10px;font-size:10px;color:var(--text-dim);text-align:center;line-height:1.5;">
+      중풍 → 외부 실린더 상승<br>
+      저속풍 / 강풍 → 수축
+    </div>
+  </div>
+</div>
+
+<!-- Control Panel -->
+<div class="overlay control-panel">
+  <div class="panel-card">
+    <div class="panel-title">Wind / Potentiometer</div>
+
+    <div class="wind-state low" id="wind-state">
+      🍃 저속풍 — 로터세일 수축
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>가변저항 (A0)</span>
+        <span class="slider-value" id="pot-display">0</span>
+      </div>
+      <div class="slider-track-wrapper">
+        <div class="slider-zones">
+          <div class="zone zone-low"></div>
+          <div class="zone zone-mid"></div>
+          <div class="zone zone-high"></div>
+        </div>
+        <input type="range" id="pot-slider" min="0" max="1023" value="0">
+      </div>
+      <div class="zone-labels">
+        <span id="zl-low" class="active-zone">저속풍</span>
+        <span id="zl-mid">중풍 (최적)</span>
+        <span id="zl-high">강풍</span>
+      </div>
+    </div>
+
+    <div class="extension-bar-container">
+      <div class="extension-bar-label">
+        <span>외부 실린더 신장</span>
+        <span id="ext-percent">0%</span>
+      </div>
+      <div class="extension-bar-bg">
+        <div class="extension-bar-fill" id="ext-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="connection-toggle">
+      <div class="toggle-switch" id="serial-toggle"></div>
+      <span class="toggle-label">Arduino Serial</span>
+      <span class="mode-label" id="serial-mode-label">WebSerial API</span>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-title">Telemetry</div>
+    <div class="telemetry-grid">
+      <div class="telemetry-item">
+        <div class="label">회전 속도</div>
+        <div class="value" id="tel-rpm">0 <span class="unit">RPM</span></div>
+      </div>
+      <div class="telemetry-item">
+        <div class="label">신장 높이</div>
+        <div class="value" id="tel-height">0.0 <span class="unit">m</span></div>
+      </div>
+      <div class="telemetry-item">
+        <div class="label">추진력</div>
+        <div class="value" id="tel-thrust">0 <span class="unit">kN</span></div>
+      </div>
+      <div class="telemetry-item">
+        <div class="label">풍속 구간</div>
+        <div class="value" id="tel-zone" style="font-size:13px;">저속풍</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Serial Monitor -->
+<div class="overlay serial-monitor">
+  <div class="serial-card">
+    <div class="serial-header">
+      <div class="panel-title">Serial Monitor</div>
+      <span style="font-family:'JetBrains Mono';font-size:10px;color:var(--text-dim)">9600 baud</span>
+    </div>
+    <div class="serial-body" id="serial-output"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── Scene ───
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.appendChild(renderer.domElement);
+
+scene.background = new THREE.Color(0x0a0e1a);
+scene.fog = new THREE.FogExp2(0x0a0e1a, 0.012);
+
+camera.position.set(8, 6, 12);
+
+// ─── Lighting ───
+scene.add(new THREE.AmbientLight(0x334466, 0.5));
+
+const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+mainLight.position.set(8, 15, 10);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.set(2048, 2048);
+mainLight.shadow.camera.far = 50;
+mainLight.shadow.camera.left = -15;
+mainLight.shadow.camera.right = 15;
+mainLight.shadow.camera.top = 15;
+mainLight.shadow.camera.bottom = -15;
+scene.add(mainLight);
+
+scene.add(new THREE.DirectionalLight(0x3b82f6, 0.4).translateX(-5).translateY(8).translateZ(-8));
+
+const accentLight = new THREE.PointLight(0xff6b2b, 0.4, 25);
+accentLight.position.set(3, 10, 3);
+scene.add(accentLight);
+
+// ─── Materials ───
+const matWhite = new THREE.MeshStandardMaterial({ color: 0xeef0f4, roughness: 0.25, metalness: 0.1 });
+const matOuterCyl = new THREE.MeshStandardMaterial({ color: 0xdde0e8, roughness: 0.3, metalness: 0.15 });
+const matInnerCyl = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, roughness: 0.35, metalness: 0.2 });
+const matGray = new THREE.MeshStandardMaterial({ color: 0x8899aa, roughness: 0.4, metalness: 0.5 });
+const matDarkGray = new THREE.MeshStandardMaterial({ color: 0x445566, roughness: 0.5, metalness: 0.6 });
+const matOrange = new THREE.MeshStandardMaterial({
+  color: 0xff6b2b, roughness: 0.3, metalness: 0.2, emissive: 0xff6b2b, emissiveIntensity: 0.15
+});
+const matDeck = new THREE.MeshStandardMaterial({ color: 0x2d3a4a, roughness: 0.7, metalness: 0.3 });
+const matSea = new THREE.MeshStandardMaterial({
+  color: 0x0c2340, roughness: 0.1, metalness: 0.8, transparent: true, opacity: 0.85
+});
+
+// ─── GEOMETRY CONCEPT ───
+// Outer cylinder is LONG (9 units) and fully covers inner when retracted.
+// Inner cylinder is shorter (6 units) and fixed to the base.
+// When outer slides UP, the inner cylinder is revealed below it.
+// Like a telescope: outer sleeve slides up exposing the inner tube.
+// THICK proportions for stability.
+
+const INNER_RADIUS = 1.1;
+const INNER_HEIGHT = 6;
+
+const innerGroup = new THREE.Group();
+
+const innerBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(INNER_RADIUS, INNER_RADIUS, INNER_HEIGHT, 48),
+  matInnerCyl
+);
+innerBody.position.y = INNER_HEIGHT / 2;
+innerBody.castShadow = true;
+innerGroup.add(innerBody);
+
+// Inner cylinder subtle rings (only visible when outer extends)
+for (let i = 0; i < 3; i++) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(INNER_RADIUS + 0.02, 0.025, 8, 48),
+    matGray
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 1.0 + i * 2.0;
+  innerGroup.add(ring);
+}
+
+// Inner top cap (visible when outer extends)
+const innerCap = new THREE.Mesh(
+  new THREE.CylinderGeometry(INNER_RADIUS, INNER_RADIUS, 0.1, 48),
+  matGray
+);
+innerCap.position.y = INNER_HEIGHT;
+innerGroup.add(innerCap);
+
+// ─── OUTER CYLINDER (망원경 외통 - slides up) ───
+const OUTER_RADIUS = 1.35;
+const OUTER_HEIGHT = 9;
+const MAX_EXTENSION = 5.5;
+
+const outerGroup = new THREE.Group();
+
+const outerBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(OUTER_RADIUS, OUTER_RADIUS, OUTER_HEIGHT, 48),
+  matOuterCyl
+);
+outerBody.position.y = OUTER_HEIGHT / 2;
+outerBody.castShadow = true;
+outerGroup.add(outerBody);
+
+// ─── Hanwha Ocean LOGO via Canvas Texture ───
+function createHanwhaLogoTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  // Transparent background
+  ctx.clearRect(0, 0, 512, 1024);
+
+  // --- Hanwha symbol (3 overlapping circles) ---
+  const cx = 256, cy = 320;
+  const r = 55;
+  const circlePositions = [
+    { x: cx, y: cy - 35 },
+    { x: cx - 30, y: cy + 18 },
+    { x: cx + 30, y: cy + 18 }
+  ];
+
+  // Orange circles (overlapping rings)
+  ctx.lineWidth = 5;
+  circlePositions.forEach((pos, i) => {
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ff6b2b';
+    ctx.globalAlpha = 0.9 - i * 0.15;
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+
+  // "Hanwha" text
+  ctx.font = 'bold 62px Arial, sans-serif';
+  ctx.fillStyle = '#222222';
+  ctx.textAlign = 'center';
+  ctx.fillText('Hanwha', cx, cy + 130);
+
+  // "OCEAN" text
+  ctx.font = 'bold 68px Arial, sans-serif';
+  ctx.letterSpacing = '8px';
+  ctx.fillText('OCEAN', cx, cy + 210);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const logoTexture = createHanwhaLogoTexture();
+
+// Logo planes on opposite sides of the outer cylinder
+const logoPlaneGeo = new THREE.PlaneGeometry(2.2, 4.5);
+
+const logoMatFront = new THREE.MeshStandardMaterial({
+  map: logoTexture,
+  transparent: true,
+  roughness: 0.3,
+  metalness: 0.0,
+  depthWrite: false
+});
+
+const logoFront = new THREE.Mesh(logoPlaneGeo, logoMatFront);
+logoFront.position.set(0, OUTER_HEIGHT * 0.5, OUTER_RADIUS + 0.02);
+outerGroup.add(logoFront);
+
+const logoMatBack = logoMatFront.clone();
+const logoBack = new THREE.Mesh(logoPlaneGeo.clone(), logoMatBack);
+logoBack.position.set(0, OUTER_HEIGHT * 0.5, -(OUTER_RADIUS + 0.02));
+logoBack.rotation.y = Math.PI;
+outerGroup.add(logoBack);
+
+// Bottom lip of outer cylinder
+const outerLip = new THREE.Mesh(
+  new THREE.TorusGeometry(OUTER_RADIUS, 0.05, 8, 48),
+  matDarkGray
+);
+outerLip.rotation.x = Math.PI / 2;
+outerLip.position.y = 0.05;
+outerGroup.add(outerLip);
+
+// Top lip of outer cylinder
+const outerTopLip = new THREE.Mesh(
+  new THREE.TorusGeometry(OUTER_RADIUS, 0.04, 8, 48),
+  matDarkGray
+);
+outerTopLip.rotation.x = Math.PI / 2;
+outerTopLip.position.y = OUTER_HEIGHT - 0.02;
+outerGroup.add(outerTopLip);
+
+// ─── TOP DISK (엔드 플레이트 - attached to outer cylinder top) ───
+const topDisk = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.2, 2.2, 0.22, 48),
+  matGray
+);
+topDisk.position.y = OUTER_HEIGHT + 0.11;
+topDisk.castShadow = true;
+outerGroup.add(topDisk);
+
+const topRim = new THREE.Mesh(
+  new THREE.TorusGeometry(2.2, 0.05, 8, 48),
+  matDarkGray
+);
+topRim.rotation.x = Math.PI / 2;
+topRim.position.y = OUTER_HEIGHT + 0.22;
+outerGroup.add(topRim);
+
+// Outer starts at y=0 (retracted, fully covering inner)
+outerGroup.position.y = 0;
+
+// ─── BASE / DECK ───
+const baseGroup = new THREE.Group();
+
+// Bearing housing
+const bearing = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.5, 1.6, 0.7, 48),
+  matDarkGray
+);
+bearing.position.y = -0.15;
+bearing.castShadow = true;
+baseGroup.add(bearing);
+
+for (let i = 0; i < 3; i++) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.55 - i * 0.05, 0.035, 8, 48),
+    matGray
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.3 + i * 0.15;
+  baseGroup.add(ring);
+}
+
+// Deck
+const deck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.45, 6), matDeck);
+deck.position.y = -0.7;
+deck.receiveShadow = true;
+deck.castShadow = true;
+baseGroup.add(deck);
+
+// Deck side walls
+const sideGeo = new THREE.BoxGeometry(8, 1.4, 0.15);
+const side1 = new THREE.Mesh(sideGeo, matDarkGray);
+side1.position.set(0, -1.4, 3);
+baseGroup.add(side1);
+const side2 = side1.clone();
+side2.position.z = -3;
+baseGroup.add(side2);
+
+const frontGeo = new THREE.BoxGeometry(0.15, 1.4, 6);
+const front1 = new THREE.Mesh(frontGeo, matDarkGray);
+front1.position.set(4, -1.4, 0);
+baseGroup.add(front1);
+const front2 = front1.clone();
+front2.position.x = -4;
+baseGroup.add(front2);
+
+// Mount bolts
+for (let i = 0; i < 16; i++) {
+  const angle = (i / 16) * Math.PI * 2;
+  const bolt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 0.14, 6),
+    matGray
+  );
+  bolt.position.set(Math.cos(angle) * 1.5, -0.05, Math.sin(angle) * 1.5);
+  baseGroup.add(bolt);
+}
+
+// Support columns
+for (let x = -3; x <= 3; x += 6) {
+  for (let z = -2.2; z <= 2.2; z += 4.4) {
+    const col = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.1, 1.8, 8),
+      matGray
+    );
+    col.position.set(x, -1.8, z);
+    baseGroup.add(col);
+  }
+}
+
+scene.add(baseGroup);
+scene.add(innerGroup);
+scene.add(outerGroup);
+
+// ─── Sea ───
+const seaGeo = new THREE.PlaneGeometry(200, 200, 60, 60);
+const sea = new THREE.Mesh(seaGeo, matSea);
+sea.rotation.x = -Math.PI / 2;
+sea.position.y = -2.7;
+sea.receiveShadow = true;
+scene.add(sea);
+
+const gridHelper = new THREE.GridHelper(40, 40, 0x1a2a3a, 0x111a28);
+gridHelper.position.y = -2.69;
+scene.add(gridHelper);
+
+const seaVerts = seaGeo.attributes.position;
+const seaOrigY = new Float32Array(seaVerts.count);
+for (let i = 0; i < seaVerts.count; i++) seaOrigY[i] = seaVerts.getY(i);
+
+// ─── State ───
+let potValue = 0;
+let targetPotValue = 0;
+let currentExtension = 0; // 0 = retracted, 1 = fully extended
+let currentRotSpeed = 0;
+let rotAngle = 0;
+let isSerialConnected = false;
+let serialPort = null;
+let serialReader = null;
+
+// Bell curve: extension is max at center (512), zero at extremes
+function bellCurve(val) {
+  // val: 0-1023, center: 512
+  const normalized = val / 1023; // 0 to 1
+  // Bell curve centered at 0.5
+  const x = (normalized - 0.5) * 2; // -1 to 1
+  // Gaussian-like: e^(-k*x^2), k controls width
+  const k = 6;
+  return Math.exp(-k * x * x);
+}
+
+function getWindZone(val) {
+  if (val < 310) return 'low';
+  if (val > 713) return 'high';
+  return 'mid';
+}
+
+// ─── UI ───
+const slider = document.getElementById('pot-slider');
+const potDisplay = document.getElementById('pot-display');
+const windStateEl = document.getElementById('wind-state');
+const extBar = document.getElementById('ext-bar');
+const extPercent = document.getElementById('ext-percent');
+const serialToggle = document.getElementById('serial-toggle');
+const serialModeLabel = document.getElementById('serial-mode-label');
+const serialOutput = document.getElementById('serial-output');
+
+slider.addEventListener('input', (e) => {
+  if (!isSerialConnected) targetPotValue = parseInt(e.target.value);
+});
+
+serialToggle.addEventListener('click', async () => {
+  if (!isSerialConnected) {
+    if ('serial' in navigator) {
+      try {
+        serialPort = await navigator.serial.requestPort();
+        await serialPort.open({ baudRate: 9600 });
+        isSerialConnected = true;
+        serialToggle.classList.add('active');
+        serialModeLabel.classList.add('visible');
+        document.getElementById('conn-status').textContent = 'ARDUINO CONNECTED';
+        addSerialLine('포트 연결 성공');
+        readSerial();
+      } catch (err) { addSerialLine('연결 실패: ' + err.message); }
+    } else { addSerialLine('WebSerial API 미지원 브라우저'); }
+  } else {
+    isSerialConnected = false;
+    serialToggle.classList.remove('active');
+    serialModeLabel.classList.remove('visible');
+    document.getElementById('conn-status').textContent = 'SIMULATION MODE';
+    if (serialReader) { await serialReader.cancel(); serialReader = null; }
+    if (serialPort) { await serialPort.close(); serialPort = null; }
+    addSerialLine('포트 연결 해제');
+  }
+});
+
+async function readSerial() {
+  const decoder = new TextDecoderStream();
+  serialPort.readable.pipeTo(decoder.writable);
+  serialReader = decoder.readable.getReader();
+  let buffer = '';
+  try {
+    while (true) {
+      const { value, done } = await serialReader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        const val = parseInt(line.trim());
+        if (!isNaN(val) && val >= 0 && val <= 1023) {
+          targetPotValue = val;
+          slider.value = val;
+          addSerialLine(`A0: ${val}`);
+        }
+      }
+    }
+  } catch (err) { addSerialLine('읽기 오류: ' + err.message); }
+}
+
+let serialLineCount = 0;
+function addSerialLine(text) {
+  const now = new Date();
+  const ts = `${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}.${String(now.getMilliseconds()).padStart(3,'0')}`;
+  const line = document.createElement('div');
+  line.className = 'serial-line';
+  line.innerHTML = `<span class="timestamp">[${ts}]</span>${text}`;
+  serialOutput.appendChild(line);
+  serialLineCount++;
+  if (serialLineCount > 50) serialOutput.removeChild(serialOutput.firstChild);
+  serialOutput.scrollTop = serialOutput.scrollHeight;
+}
+
+addSerialLine('시뮬레이션 모드 대기중...');
+addSerialLine('중풍 구간에서 로터세일 전개');
+
+// ─── Camera orbit ───
+let isDragging = false;
+let prevMouse = { x: 0, y: 0 };
+let camTheta = 0.6, camPhi = 0.75, camRadius = 18;
+
+renderer.domElement.addEventListener('mousedown', (e) => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  camTheta -= (e.clientX - prevMouse.x) * 0.005;
+  camPhi = Math.max(0.2, Math.min(1.4, camPhi - (e.clientY - prevMouse.y) * 0.005));
+  prevMouse = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('mouseup', () => isDragging = false);
+renderer.domElement.addEventListener('mouseleave', () => isDragging = false);
+renderer.domElement.addEventListener('wheel', (e) => { camRadius = Math.max(8, Math.min(30, camRadius + e.deltaY * 0.01)); });
+
+renderer.domElement.addEventListener('touchstart', (e) => { isDragging = true; prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY }; });
+renderer.domElement.addEventListener('touchmove', (e) => {
+  if (!isDragging) return;
+  camTheta -= (e.touches[0].clientX - prevMouse.x) * 0.005;
+  camPhi = Math.max(0.2, Math.min(1.4, camPhi - (e.touches[0].clientY - prevMouse.y) * 0.005));
+  prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+});
+renderer.domElement.addEventListener('touchend', () => isDragging = false);
+
+// ─── Animation ───
+const clock = new THREE.Clock();
+let lastSerialLog = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // Smooth pot value
+  potValue += (targetPotValue - potValue) * 0.06;
+
+  // Bell curve extension
+  const targetExt = bellCurve(potValue);
+  currentExtension += (targetExt - currentExtension) * 0.04;
+
+  // Outer cylinder slides UP (telescope)
+  const slideY = currentExtension * MAX_EXTENSION;
+  outerGroup.position.y = slideY;
+
+  // Rotation: only when extended
+  const targetRPM = currentExtension * 160;
+  currentRotSpeed += (targetRPM - currentRotSpeed) * 0.05;
+  rotAngle += currentRotSpeed * 0.001;
+
+  // Only the outer cylinder + top disk rotates (no wobble - stable)
+  outerGroup.rotation.y = rotAngle;
+
+  // Accent glow based on extension
+  accentLight.intensity = 0.2 + currentExtension * 0.8;
+
+  // Water
+  for (let i = 0; i < seaVerts.count; i++) {
+    const x = seaVerts.getX(i);
+    const z = seaVerts.getZ(i);
+    seaVerts.setY(i, seaOrigY[i] + Math.sin(x * 0.3 + t * 0.8) * 0.12 + Math.cos(z * 0.2 + t * 0.6) * 0.08);
+  }
+  seaGeo.attributes.position.needsUpdate = true;
+  seaGeo.computeVertexNormals();
+
+  // Ship rock (very subtle)
+  baseGroup.rotation.x = Math.sin(t * 0.4) * 0.003;
+  baseGroup.rotation.z = Math.cos(t * 0.3) * 0.002;
+  innerGroup.rotation.x = baseGroup.rotation.x;
+  innerGroup.rotation.z = baseGroup.rotation.z;
+
+  // Camera
+  if (!isDragging) camTheta += 0.0008;
+  camera.position.x = Math.sin(camTheta) * Math.sin(camPhi) * camRadius;
+  camera.position.y = Math.cos(camPhi) * camRadius;
+  camera.position.z = Math.cos(camTheta) * Math.sin(camPhi) * camRadius;
+  camera.lookAt(0, slideY * 0.3 + 3.5, 0);
+
+  // ─── UI Updates ───
+  const displayVal = Math.round(potValue);
+  potDisplay.textContent = displayVal;
+  if (!isSerialConnected) slider.value = Math.round(potValue);
+
+  const zone = getWindZone(potValue);
+  const extPct = Math.round(currentExtension * 100);
+
+  // Wind state
+  if (zone === 'low') {
+    windStateEl.className = 'wind-state low';
+    windStateEl.innerHTML = '🍃 저속풍 — 로터세일 수축';
+  } else if (zone === 'mid') {
+    windStateEl.className = 'wind-state mid';
+    windStateEl.innerHTML = '💨 중풍 — 로터세일 전개 (최적)';
+  } else {
+    windStateEl.className = 'wind-state high';
+    windStateEl.innerHTML = '🌪️ 강풍 — 로터세일 수축 (안전)';
+  }
+
+  // Zone labels
+  document.getElementById('zl-low').className = zone === 'low' ? 'active-zone' : '';
+  document.getElementById('zl-mid').className = zone === 'mid' ? 'active-zone' : '';
+  document.getElementById('zl-high').className = zone === 'high' ? 'active-zone' : '';
+
+  // Extension bar
+  extBar.style.width = extPct + '%';
+  extPercent.textContent = extPct + '%';
+
+  // Telemetry
+  document.getElementById('tel-rpm').innerHTML = `${Math.round(currentRotSpeed)} <span class="unit">RPM</span>`;
+  document.getElementById('tel-height').innerHTML = `${(slideY * 2).toFixed(1)} <span class="unit">m</span>`;
+  document.getElementById('tel-thrust').innerHTML = `${(currentExtension * 85).toFixed(0)} <span class="unit">kN</span>`;
+  document.getElementById('tel-zone').textContent = zone === 'low' ? '저속풍' : zone === 'mid' ? '중풍 ✦' : '강풍';
+
+  // Diagram
+  const diagOuter = document.getElementById('diag-outer');
+  const diagArrow = document.getElementById('diag-arrow');
+  if (currentExtension > 0.2) {
+    diagOuter.classList.remove('retracted');
+    diagArrow.style.opacity = '1';
+  } else {
+    diagOuter.classList.add('retracted');
+    diagArrow.style.opacity = '0.2';
+  }
+
+  // Serial log
+  if (t - lastSerialLog > 0.6 && Math.abs(targetPotValue - 0) > 10) {
+    lastSerialLog = t;
+    addSerialLine(`POT:${displayVal} | EXT:${extPct}% | RPM:${Math.round(currentRotSpeed)} | ${zone.toUpperCase()}`);
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
